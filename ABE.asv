@@ -1,0 +1,46 @@
+clear; close all
+cd /media/ethanchow/'Flash Disk'/Observations/
+file1=readtable("ABE_1997-2005.csv");
+file2=readtable("ABE_2006-2014.csv");
+file3=readtable("ABE_2015-2024.csv");
+
+[LWEpr6hr,dewptK6hr,tempK6hr,plev6hr, yr6, mon6, DAY6, hr6]=loadobs(file1,file2,file3);
+
+theta_E=theta_e(dewptK6hr,tempK6hr,plev6hr);
+theta_Eavg=mean(theta_E,'omitnan');
+[theta_E_anom, clim_mean, clim_SE, clim_n, clim_std] = ...
+    stdEr(theta_E, yr6, mon6, DAY6, hr6);
+
+[composite_mean, composite_anom, composite_SE, lag_axis, ...
+          event_dates, theta_E_precursor, theta_E_anom_precursor, ...
+          R99_threshold, n_events] = ...
+    theta_e_before_R99(theta_E, theta_E_anom, LWEpr6hr, yr6, mon6, DAY6, hr6);
+cd /home/ethanchow/Desktop/'matlab files'/EquivalentPotentialTemp/Plots/
+print -dpng 'ABE-ThetaE.png'
+pause(0.5)
+clear
+    % fprintf('\n--- Composite theta_E Anomaly at Key Lead Times ---\n');
+    % fprintf('%-12s %-15s %-10s\n', 'Lead Time', 'Mean Anom (K)', 'SE (K)');
+    % for kl = [72 48 24 12 6 0]
+    %     idx = find(lag_hours == kl, 1);
+    %     fprintf('-%2dhr:       %+.2f K          ±%.2f K\n', ...
+    %         kl, composite_anom(idx), composite_SE(idx));
+    % end
+
+
+cd /media/ethanchow/'Flash Disk'/Observations/
+file1=readtable("BDL_1997-2005.csv");
+file2=readtable("BD_2006-2014.csv");
+file3=readtable("ABE_2015-2024.csv");
+
+[LWEpr6hr,dewptK6hr,tempK6hr,plev6hr, yr6, mon6, DAY6, hr6]=loadobs(file1,file2,file3);
+
+theta_E=theta_e(dewptK6hr,tempK6hr,plev6hr);
+theta_Eavg=mean(theta_E,'omitnan');
+[theta_E_anom, clim_mean, clim_SE, clim_n, clim_std] = ...
+    stdEr(theta_E, yr6, mon6, DAY6, hr6);
+
+[composite_mean, composite_anom, composite_SE, lag_axis, ...
+          event_dates, theta_E_precursor, theta_E_anom_precursor, ...
+          R99_threshold, n_events] = ...
+    theta_e_before_R99(theta_E, theta_E_anom, LWEpr6hr, yr6, mon6, DAY6, hr6);

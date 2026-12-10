@@ -1,0 +1,120 @@
+function [theta_E_anom, clim_mean, clim_SE, clim_n, clim_std] = ...
+    stdEr(theta_E, yr6, mon6, DAY6, hr6)
+
+
+    synoptic_hrs = [1, 7, 13, 19];
+    n_hrs        = numel(synoptic_hrs);
+    n_doy        = 366;
+
+    doys_all = day(datetime(yr6, mon6, DAY6), 'dayofyear');
+
+    % --- Climatological statistics ---
+    [clim_mean, clim_SE, clim_n, clim_std] = SE(theta_E, yr6, mon6, DAY6, hr6);
+
+    % --- Leap-day interpolation for DOY 366 ---
+    doy_feb28 = day(datetime(2001, 2, 28), 'dayofyear');  % 59
+    doy_mar1  = day(datetime(2001,  3,  1), 'dayofyear'); % 60
+    doy_feb29 = 366;
+
+    for h = 1:n_hrs
+        clim_mean(doy_feb29, h) = mean([clim_mean(doy_feb28, h), ...
+                                        clim_mean(doy_mar1,  h)]);
+    end
+
+    % --- Anomaly timeseries ---
+    clim_ref = NaN(size(theta_E));
+
+    for i = 1:numel(theta_E)
+        this_doy = doys_all(i);
+        if mon6(i) == 2 && DAY6(i) == 29
+            this_doy = doy_feb29;
+        end
+        this_h = find(synoptic_hrs == hr6(i), 1);
+        if ~isempty(this_h)
+            clim_ref(i) = clim_mean(this_doy, this_h);
+        end
+    end
+
+    theta_E_anom = theta_E - clim_ref;
+
+    fprintf('theta_E_anom computed. NaNs: %d / %d\n', ...
+        sum(isnan(theta_E_anom)), numel(theta_E_anom));
+
+    % SE plots 
+    hr_labels = {'1:00','7:00','13:00','19:00'};
+    %SE_ratio  = clim_SE ./ clim_std;
+
+    figure('Position', [100 100 1200 800]);
+
+    subplot(2,1,1)
+    plot(1:n_doy, clim_SE)
+    legend(hr_labels, 'Location', 'best')
+    xlabel('Day of Year')
+    ylabel('Standard Error (K)')
+    title('\theta_e Interannual Mean SE')
+    grid on
+
+    subplot(2,1,2)
+    plot(1:n_doy, clim_std)
+    legend(hr_labels, 'Location', 'best')
+    xlabel('Day of Year')
+    ylabel('\sigma')
+    title('Interannual \sigma')
+    grid on
+
+
+
+
+    function [clim_mean, clim_SE, clim_n, clim_std] = SE(theta_E, yr6, mon6, DAY6, hr6)
+% COMPUTE_CLIM_STATS  Climatological mean and standard error per calendar-day × 6-hour slot.
+%
+% INPUTS:
+%   theta_E  - [N×1] timeseries of equivalent potential temperature (or any scalar field)
+%   yr6      - [N×1] year  for each observation
+%   mon6     - [N×1] month for each observation
+%   DAY6     - [N×1] day   for each observation
+%   hr6      - [N×1] hour  for each observation (expected values: 1, 7, 13, 19)
+%
+% OUTPUTS:
+%   clim_mean - [366×4] climatological mean        (DOY × hour slot)
+%   clim_SE   - [366×4] standard error of the mean (DOY × hour slot)
+%   clim_n    - [366×4] sample count               (DOY × hour slot)
+%   clim_std  - [366×4] interannual std deviation   (DOY × hour slot)
+%
+% NOTES:
+%   - DOY 366 is populated only for leap years.
+%   - Slots with fewer than 2 valid observations are left as NaN.
+%   - Hour dimension order matches synoptic_hrs = [1, 7, 13, 19].
+
+    % --- Constants ---
+    synoptic_hrs = [1, 7, 13, 19];
+    n_hrs        = length(synoptic_hrs);
+    n_doy        = 366;
+
+    % --- Derived index arrays ---
+    doys_all = day(datetime(yr6, mon6, DAY6), 'dayofyear');  % 1–365/366
+
+    % --- Preallocate outputs ---
+    clim_mean = NaN(n_doy, n_hrs);
+    clim_SE   = NaN(n_doy, n_hrs);
+    clim_n    = NaN(n_doy, n_hrs);
+    clim_std  = NaN(n_doy, n_hrs);
+
+    % --- Loop over all DOY × hour slots ---
+    for d = 1:n_doy
+        for h = 1:n_hrs
+            slot_mask = (doys_all == d) & (hr6 == synoptic_hrs(h));
+            vals = theta_E(slot_mask);
+            vals = vals(~isnan(vals));
+            n    = numel(vals);
+
+            if n < 2, continue; end
+
+            clim_n(d,h)    = n;
+            clim_mean(d,h) = mean(vals);
+            clim_std(d,h)  = std(vals);
+            clim_SE(d,h)   = clim_std(d,h) / sqrt(n);
+        end
+    end
+end
+end

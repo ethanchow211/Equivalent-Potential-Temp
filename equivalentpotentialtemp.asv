@@ -1,0 +1,98 @@
+clear
+data=readtable("1980-1999_MWOBS_synoptic_data_B16.csv");
+temp6hr=data.dry_bulb;
+snow6hr=data.snow_fall;
+dewpt6hr=data.dewpoint;
+LWEpr6hr=data.precipitation;
+hur6hr=data.relative_humidity;
+plev6hr=data.pressure_mb;
+DAY=day(data.date);mon=month(data.date);yr=year(data.date);
+dewpt=zeros(size(DAY,1)/4,1);
+LWEpr=zeros(size(DAY,1)/4,1);
+snow=zeros(size(DAY,1)/4,1);
+temp=zeros(size(DAY,1)/4,1);
+hur=zeros(size(DAY,1)/4,1);
+plev=zeros(size(DAY,1)/4,1);
+for i =1:size(dewpt6hr,1) / 4 %Daily Averages
+    dewpt(i)=mean(dewpt6hr (((i-1)*4)+1 : (i*4) ),'omitnan' );
+    LWEpr(i)=mean(LWEpr6hr (((i-1)*4)+1 : (i*4) ) );
+    temp(i)=mean(temp6hr (((i-1)*4)+1 : (i*4) ),'omitnan' );
+    snow(i)=mean(snow6hr (((i-1)*4)+1 : (i*4) ) );
+    hur(i)=mean(hur6hr (((i-1)*4)+1 : (i*4) ) );
+    plev(i)=mean(plev6hr (((i-1)*4)+1 : (i*4) ),'omitnan');
+end
+LWEpr(isnan(LWEpr))=0;
+snow(isnan(snow))=0;
+tempK=(temp-32) *(5/9) +273.15;
+dewptK=(dewpt-32) *(5/9) +273.15;
+
+TL=1./( (1./(dewptK-56)) + (log(tempK./dewptK)./800)) +56;
+e=6.11*exp((17.27*(tempK-273.15)) ./ (tempK-35.85)); 
+r=0.622*(e./(plev-e));
+theta_DL=tempK .* ((1000./(plev-e)).^0.2854) .* ((tempK./TL).^(0.28*r));
+theta_E=theta_DL.*exp( ((3036./TL)-1.78) .* r .* (1+ 0.448*r)) -273.15;
+theta_Eavg=mean(theta_E,'omitnan');
+clear snow6hr temp6hr dewpt6hr LWEpr6hr hur6hr
+dpr=sort(LWEpr,'descend');
+event_num(1)=ceil(length(dpr)*0.01);
+event_num(2)=ceil(length(dpr)*0.1);
+R99(1:event_num(1))= dpr(1:event_num(1));
+R90(1:event_num(2))= dpr(1:event_num(2));
+extremeday99 = zeros([event_num(1),1]);
+extremeday90 = zeros([event_num(2),1]);
+g=1;
+while g<=size(extremeday99,1)
+    if R99(g)==0
+        g=g+1;
+        continue
+    else
+        dayind=find(LWEpr(:)==R99(g));
+        extremeday99(g:g+length(dayind)-1)=dayind;
+        g=g+length(dayind);
+    end
+end
+g=1;
+while g<=size(extremeday90,1)
+    if R90(g)==0
+        g=g+1;
+        continue
+    else
+        dayind=find(LWEpr(:)==R90(g));
+        extremeday90(g:g+length(dayind)-1)=dayind;
+        g=g+length(dayind);
+    end
+end
+exday90_min3=extremeday90-3;
+exday90_min2=extremeday90-2;
+exday90_min1=extremeday90-1;
+exday99_min3=extremeday99-3;
+exday99_min2=extremeday99-2;
+exday99_min1=extremeday99-1;
+
+thetaE_dayof90=theta_E(extremeday99);thetaE_dayof90avg=mean(thetaE_dayof90,'omitnan');
+thetaE_dayof99=theta_E(extremeday99);thetaE_dayof99avg=mean(thetaE_dayof99,'omitnan');
+        
+thetaE1day90=theta_E(exday90_min1);thetaE1day90avg=mean(thetaE1day90,'omitnan');
+thetaE2day90=theta_E(exday90_min2);thetaE2day90avg=mean(thetaE2day90,'omitnan');
+thetaE3day90=theta_E(exday90_min3);thetaE3day90avg=mean(thetaE3day90,'omitnan');
+thetaE1day99=theta_E(exday99_min1);thetaE1day99avg=mean(thetaE1day99,'omitnan');
+thetaE2day99=theta_E(exday99_min2);thetaE2day99avg=mean(thetaE2day99,'omitnan');
+thetaE3day99=theta_E(exday99_min3);thetaE3day99avg=mean(thetaE3day99,'omitnan');
+
+thetaE1day90dif=thetaE1day90avg- theta_Eavg;
+thetaE2day90dif=thetaE2day90avg- theta_Eavg;
+thetaE3day90dif=thetaE3day90avg- theta_Eavg;
+thetaE1day99dif=thetaE1day99avg- theta_Eavg;
+thetaE2day99dif=thetaE2day99avg- theta_Eavg;
+thetaE3day99dif=thetaE3day99avg- theta_Eavg;
+
+day1percentdif99=thetaE1day99dif/theta_Eavg *100;
+day2percentdif99=thetaE2day99dif/theta_Eavg *100;
+day3percentdif99=thetaE3day99dif/theta_Eavg *100;
+day1percentdif90=thetaE1day90dif/theta_Eavg *100;
+day2percentdif90=thetaE2day90dif/theta_Eavg *100;
+day3percentdif90=thetaE3day90dif/theta_Eavg *100;
+
+t=1:4;
+daysbeforeplot=[thetaE3day90avg,thetaE3day90avg,thetaE3day90avg,thetaE3day90avg]
+plot(t,)
